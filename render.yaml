@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: review-dinamica-droni
+    runtime: python
+    plan: free
+    buildCommand: ""
+    startCommand: "python3 app.py"
+    envVars:
+      - key: SCOPUS_API_KEY
+        sync: false
+      - key: SENDER_NAME
+        value: "Review Dinamica Scopus"
+      - key: SMTP_HOST
+        value: "smtp.gmail.com"
+      - key: SMTP_PORT
+        value: "465"
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: APP_BASE_URL
+        sync: false
