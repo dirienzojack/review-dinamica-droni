@@ -686,24 +686,27 @@ def main():
         return
     total_all = int(res_all.get("search-results", {}).get("opensearch:totalResults", 0))
 
-    # 3. Query Scopus solo inglese + scansione incrementale dei più recenti
+    # 3. Conteggio esatto Solo Inglese
     q_en = f"TITLE-ABS-KEY({STRINGA_5_RAW}) AND LANGUAGE(english)"
+    api_view, res_en_cnt = query_scopus_with_fallback(q_en, api_key, inst_token, start=0, count=1, sort="-coverDate")
+    total_en = int(res_en_cnt.get("search-results", {}).get("opensearch:totalResults", 0))
+
+    # 4. Ricerca incrementale ESATTA tramite campo Scopus ORIG-LOAD-DATE (ultimi 7 giorni)
+    cutoff_ymd = (now_rome() - datetime.timedelta(days=7)).strftime("%Y%m%d")
+    q_recent = f"{q_en} AND ORIG-LOAD-DATE > {cutoff_ymd}"
     new_rows_list = []
     new_items_meta = []
     seen_new_eids = set()
-    total_en = 0
 
     for page in range(args.max_pages):
         start = page * 25
-        api_view, res_en = query_scopus_with_fallback(q_en, api_key, inst_token, start=start, count=25, sort="-orig-load-date")
-        sr = res_en.get("search-results", {})
-        if page == 0:
-            total_en = int(sr.get("opensearch:totalResults", 0))
+        api_view, res_rec = query_scopus_with_fallback(q_recent, api_key, inst_token, start=start, count=25, sort="-coverDate")
+        sr = res_rec.get("search-results", {})
+        rec_total = int(sr.get("opensearch:totalResults", 0) or 0)
         entries = sr.get("entry", []) or []
         if not entries or (len(entries) == 1 and entries[0].get("error")):
             break
 
-        page_new = 0
         for entry in entries:
             eid = clean_str(entry.get("eid", ""))
             if not eid or eid in existing_eids or eid in seen_new_eids:
@@ -715,10 +718,8 @@ def main():
             seen_new_eids.add(eid)
             new_rows_list.append(row_vals)
             new_items_meta.append(row_map)
-            page_new += 1
 
-        # Se su questa pagina non ci sono nuovi EID, siamo arrivati agli studi già noti -> stop
-        if page_new == 0:
+        if start + len(entries) >= rec_total:
             break
 
     total_post = len(existing_rows) + len(new_rows_list)
