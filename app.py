@@ -48,6 +48,15 @@ STRINGA_5 = (
 PORT = int(os.environ.get("PORT", "8501"))
 REFRESH_INTERVAL_SECONDS = 3600  # 1 ora
 
+
+def now_rome():
+    """Restituisce data e ora correnti nel fuso orario italiano (Europe/Rome)."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.datetime.now(ZoneInfo("Europe/Rome")).replace(tzinfo=None)
+    except Exception:
+        return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=1))).replace(tzinfo=None)
+
 # Stato condiviso thread-safe
 STATE_LOCK = threading.Lock()
 IS_UPDATING = False
@@ -108,7 +117,7 @@ def subscribe_email(email_raw):
             return True, "Questo indirizzo email è già iscritto alle notifiche."
         subs.append({
             "Email": em,
-            "Data_Iscrizione": datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+            "Data_Iscrizione": now_rome().strftime("%Y-%m-%d %H:%M:%S"),
             "Token": secrets.token_hex(8),
         })
         save_subscribers(subs)
@@ -189,7 +198,7 @@ def read_recent_new_studies(hours=1):
     """Restituisce i nuovi studi rilevati nell'ultima ora (e gli ultimi 30 in totale)."""
     all_new = []
     recent_hour = []
-    cutoff = datetime.datetime.now() - datetime.timedelta(hours=hours)
+    cutoff = now_rome() - datetime.timedelta(hours=hours)
     if os.path.exists(NEW_STUDIES_LOG_CSV):
         with open(NEW_STUDIES_LOG_CSV, "r", encoding="utf-8-sig", newline="") as f:
             for r in csv.DictReader(f):

@@ -6,6 +6,8 @@ services:
     buildCommand: ""
     startCommand: "python3 app.py"
     envVars:
+      - key: TZ
+        value: "Europe/Rome"
       - key: SCOPUS_API_KEY
         sync: false
       - key: SENDER_NAME

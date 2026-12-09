@@ -17,6 +17,7 @@ import smtplib
 import ssl
 import subprocess
 import sys
+import time
 import urllib.parse
 import zipfile
 from email.mime.multipart import MIMEMultipart
@@ -58,6 +59,15 @@ BLOCK_1_4 = (
 )
 
 ILLEGAL_XML_RE = re.compile(r'[\x00-\x08\x0b\x0c\x0e-\x1f]')
+
+
+def now_rome():
+    """Restituisce data e ora correnti nel fuso orario italiano (Europe/Rome)."""
+    try:
+        from zoneinfo import ZoneInfo
+        return datetime.datetime.now(ZoneInfo("Europe/Rome"))
+    except Exception:
+        return datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=1)))
 
 
 def clean_str(s):
@@ -111,15 +121,24 @@ def scopus_api_get(query, api_key, inst_token="", start=0, count=25, view="COMPL
         cmd.extend(["-H", f"X-ELS-Insttoken: {inst_token}"])
     cmd.append(url)
 
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
-    stdout = proc.stdout
-    body, _, code_str = stdout.rpartition("\n")
-    http_code = int(code_str.strip()) if code_str.strip().isdigit() else 0
-    try:
-        data = json.loads(body) if body.strip() else {}
-    except json.JSONDecodeError:
-        data = {"raw": body[:500]}
-    return http_code, data
+    last_code, last_data = 0, {}
+    for attempt in range(3):
+        proc = subprocess.run(cmd, capture_output=True, text=True)
+        if proc.returncode == 0:
+            stdout = proc.stdout
+            body, _, code_str = stdout.rpartition("\n")
+            http_code = int(code_str.strip()) if code_str.strip().isdigit() else 0
+            try:
+                data = json.loads(body) if body.strip() else {}
+            except json.JSONDecodeError:
+                data = {"raw": body[:500]}
+            last_code, last_data = http_code, data
+            # Retry automatico su errori temporanei Scopus (429, 500, 502, 503, 504)
+            if http_code not in (0, 429, 500, 502, 503, 504):
+                return http_code, data
+        if attempt < 2:
+            time.sleep(5 * (attempt + 1))
+    return last_code, last_data
 
 
 def query_scopus_with_fallback(query, api_key, inst_token="", start=0, count=25, sort="-orig-load-date"):
@@ -522,7 +541,7 @@ def send_gmail_notification(cfg, total_all, total_en, total_post, new_items, is_
         print(f"[NEWSLETTER] {len(subscribers)} iscritti attivi, ma mittente SMTP non ancora configurato in .env.")
         return False
 
-    now_str = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
+    now_str = now_rome().strftime("%d/%m/%Y %H:%M")
     subject = (
         "[Review Dinamica Scopus] Test notifica newsletter"
         if is_test else
@@ -645,8 +664,8 @@ def main():
         print("ERRORE: SCOPUS_API_KEY mancante in .env", file=sys.stderr)
         sys.exit(1)
 
-    now_iso = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    now_it = datetime.datetime.now().strftime("%d/%m/%Y %H:%M")
+    now_iso = now_rome().strftime("%Y-%m-%d %H:%M:%S")
+    now_it = now_rome().strftime("%d/%m/%Y %H:%M")
 
     # 1. Carica dataset esistente
     with open(CLEAN_CSV, "r", encoding="utf-8-sig", newline="") as f:
@@ -658,9 +677,13 @@ def main():
     t_idx = headers.index("Title")
     existing_eids = {clean_str(r[eid_idx]) for r in existing_rows if eid_idx < len(r) and clean_str(r[eid_idx])}
 
-    # 2. Query Scopus totale (senza filtri)
+    # 2. Query Scopus totale (senza filtri) — gestione elegante di eventuali down temporanei Scopus (502/503/504/429)
     q_all = f"TITLE-ABS-KEY({STRINGA_5_RAW})"
-    api_view, res_all = query_scopus_with_fallback(q_all, api_key, inst_token, start=0, count=1, sort="-coverDate")
+    try:
+        api_view, res_all = query_scopus_with_fallback(q_all, api_key, inst_token, start=0, count=1, sort="-coverDate")
+    except RuntimeError as exc:
+        print(f"[{now_iso}] Avviso temporaneo Scopus API: {exc}. Riproverò al prossimo controllo automatico.")
+        return
     total_all = int(res_all.get("search-results", {}).get("opensearch:totalResults", 0))
 
     # 3. Query Scopus solo inglese + scansione incrementale dei più recenti
