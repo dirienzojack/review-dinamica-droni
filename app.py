@@ -466,7 +466,6 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <div class="downloads-row">
         <a class="btn btn-outline btn-sm" href="/api/download/csv">&#11015; Scarica CSV aggiornato</a>
         <a class="btn btn-outline btn-sm" href="/api/download/xlsx">&#11015; Scarica Excel Risultati</a>
-        <a class="btn btn-outline btn-sm" href="/api/download/summary">&#11015; Scarica Excel Riepilogo</a>
       </div>
     </div>
     <div class="query-box" id="queryBox">—</div>
