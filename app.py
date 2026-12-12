@@ -258,7 +258,7 @@ def auto_updater_loop():
 def build_status_payload():
     data = load_studies_cached()
     hist = read_history()
-    recent_hour, latest_new = read_recent_new_studies(hours=1)
+    recent_day, latest_new = read_recent_new_studies(hours=24)
     cfg = load_env()
 
     if hist:
@@ -290,8 +290,8 @@ def build_status_payload():
         },
         "last_update": last_update,
         "last_run_new_count": last_new_count,
-        "new_last_hour_count": len(recent_hour),
-        "new_last_hour": recent_hour[:20],
+        "new_last_hour_count": len(recent_day),
+        "new_last_hour": recent_day[:30],
         "latest_new_all": latest_new[:20],
         "api_view": api_view,
         "is_updating": updating,
@@ -453,7 +453,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       <div class="kpi-sub" id="kpiRemoved">Rimossi studi senza autore e ID autore</div>
     </div>
     <div class="kpi-card">
-      <div class="kpi-label">Nuovi studi (ultima ora)</div>
+      <div class="kpi-label">Nuovi studi (ultime 24h)</div>
       <div class="kpi-value" id="kpiNewHour">0</div>
       <div class="kpi-sub">Intercettati automaticamente tramite EID</div>
     </div>
@@ -596,7 +596,7 @@ async function fetchStatus() {
   } else if (d.new_last_hour_count > 0) {
     banner.className = 'notif-banner has-new';
     dot.className = 'dot amber';
-    nTitle.textContent = `Nuovi studi rilevati nell'ultima ora: +${d.new_last_hour_count}`;
+    nTitle.textContent = `Nuovi studi rilevati nelle ultime 24 ore: +${d.new_last_hour_count}`;
     nSub.textContent = 'Il CSV e i file Excel sono già stati aggiornati automaticamente.';
     nList.innerHTML = d.new_last_hour.map(it =>
       `<li><b>[${esc(it.Year)}] ${esc(it.Title)}</b> — ${esc(it.Authors)} ${it.Link ? `<a class="study-link" href="${esc(it.Link)}" target="_blank">Apri su Scopus</a>` : ''}</li>`
@@ -605,7 +605,7 @@ async function fetchStatus() {
   } else {
     banner.className = 'notif-banner up-to-date';
     dot.className = 'dot green';
-    nTitle.textContent = 'Nessun nuovo studio rilevato nell\'ultima ora';
+    nTitle.textContent = 'Nessun nuovo studio rilevato nelle ultime 24 ore';
     nSub.textContent = `Database sincronizzato con Scopus all'ultimo controllo del ${d.last_update}.`;
     nList.style.display = 'none';
   }
