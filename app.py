@@ -562,6 +562,11 @@ let sourcesChart = null;
 let searchTimer = null;
 
 function fmtNum(n) { return Number(n || 0).toLocaleString('it-IT'); }
+function fmtDateIT(ts) {
+  if (!ts) return '—';
+  const m = String(ts).match(/^(\d{4})-(\d{2})-(\d{2})(.*)$/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}${m[4]}` : ts;
+}
 function esc(s) {
   return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 }
@@ -570,7 +575,7 @@ async function fetchStatus() {
   const res = await fetch('/api/status');
   const d = await res.json();
 
-  document.getElementById('lastUpdate').textContent = d.last_update || '—';
+  document.getElementById('lastUpdate').textContent = fmtDateIT(d.last_update);
   document.getElementById('apiView').textContent = d.api_view || 'STANDARD';
   nextSeconds = d.next_auto_update_seconds || 0;
   document.getElementById('kpiTotal').textContent = fmtNum(d.counts.total);
@@ -606,7 +611,7 @@ async function fetchStatus() {
     banner.className = 'notif-banner up-to-date';
     dot.className = 'dot green';
     nTitle.textContent = 'Nessun nuovo studio rilevato nelle ultime 24 ore';
-    nSub.textContent = `Database sincronizzato con Scopus all'ultimo controllo del ${d.last_update}.`;
+    nSub.textContent = `Database sincronizzato con Scopus all'ultimo controllo del ${fmtDateIT(d.last_update)}.`;
     nList.style.display = 'none';
   }
 
@@ -614,7 +619,7 @@ async function fetchStatus() {
   const hBody = document.getElementById('historyTbody');
   hBody.innerHTML = (d.history || []).map(h => `
     <tr>
-      <td>${esc(h.Timestamp)}</td>
+      <td>${esc(fmtDateIT(h.Timestamp))}</td>
       <td>${fmtNum(h.Totali_Senza_Filtri)}</td>
       <td>${fmtNum(h.Solo_Inglese)}</td>
       <td><b>${fmtNum(h.Post_Processing)}</b></td>
